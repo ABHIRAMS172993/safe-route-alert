@@ -1,0 +1,84 @@
+# =========================
+# Python / Django Backend
+# =========================
+
+# Virtual environment
+backend/env/
+backend/venv/
+backend/.venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Django
+*.log
+db.sqlite3
+db.sqlite3-journal
+
+# Environment variables / secrets
+backend/.env
+.env
+
+# Django static/media files
+backend/staticfiles/
+backend/media/
+
+# Python tools
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+
+# =========================
+# React / Vite Frontend
+# =========================
+
+# Dependencies
+frontend/node_modules/
+
+# Build output
+frontend/dist/
+
+# Environment variables
+frontend/.env
+frontend/.env.local
+frontend/.env.development.local
+frontend/.env.test.local
+frontend/.env.production.local
+
+# Vite
+frontend/.vite/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+
+# =========================
+# IDE / Editor
+# =========================
+
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# VS Code local history
+.history/
+
+
+# =========================
+# Miscellaneous
+# =========================
+
+*.tmp
+*.temp
+
+env
