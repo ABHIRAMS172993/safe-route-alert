@@ -60,9 +60,7 @@ MIDDLEWARE = [
 ]
 
 
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:5173",
-]
+CORS_ALLOW_ALL_ORIGINS = True
 
 
 ROOT_URLCONF = 'safe_route.urls'
@@ -83,6 +81,9 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = 'safe_route.wsgi.application'
+
+
+DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 
 # Database

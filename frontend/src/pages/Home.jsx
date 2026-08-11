@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import axios from "axios";
 
-// Custom CSS styles injected into the document scope or head
+const API_BASE_URL = "http://127.0.0.1:8000"; 
+
 const customStyles = `
   :root {
     --deep: #0A1A2F;
@@ -89,38 +91,64 @@ export default function Home() {
   const [formData, setFormData] = useState({
     title: '',
     description: '',
+    image: '',
     latitude: '',
     longitude: '',
   });
+
+  // Fetch reports from API on component mount
+  const fetchFloodReports = async () => {
+    try {
+      const response = await axios.get(`${API_BASE_URL}/get-report`);
+      if (Array.isArray(response.data) && response.data.length > 0) {
+        setReports(response.data);
+      }
+
+    } catch (error) {
+      console.error("Failed to fetch reports from backend:", error);
+    }
+  };
+
+  useEffect(() => {
+    fetchFloodReports();
+  }, []);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!formData.title) return;
+ const handleSubmit = async (e) => {
+  e.preventDefault();
 
-    const newReport = {
-      id: Date.now(),
-      title: formData.title,
-      description: formData.description || 'No detailed description provided.',
-      user: '@you',
-      location: `${formData.latitude || '0.00'}°N, ${formData.longitude || '0.00'}°E`,
-      time: 'Just now',
-      severity: 'Rising',
-      color: 'var(--amber)',
-      bgColor: 'bg-[var(--amber)]',
-    };
+  // Create multipart/form-data container
+  const formDataPayload = new FormData();
+  formDataPayload.append('title', formData.title);
+  formDataPayload.append('description', formData.description || '');
+  if (formData.latitude) formDataPayload.append('latitude', parseFloat(formData.latitude));
+  if (formData.longitude) formDataPayload.append('longitude', parseFloat(formData.longitude));
 
-    setReports([newReport, ...reports]);
-    setFormData({ title: '', description: '', latitude: '', longitude: '' });
-  };
+  // Attach File Object (if selected via <input type="file" />)
+  if (selectedFile) {
+    formDataPayload.append('image', selectedFile); 
+  }
+
+  try {
+    const response = await axios.post(`${API_BASE_URL}/add-report/`, formDataPayload, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+
+    alert("Report posted successfully!");
+    setFormData({ title: '', description: '', image: '', latitude: '', longitude: '' });
+  } catch (error) {
+    console.error("Upload error:", error.response?.data || error.message);
+  }
+};
 
   return (
     <div className="min-h-screen antialiased bg-[#0A1A2F] text-[#EAF2F8]">
-      {/* Injecting CSS Variables and Animations */}
       <style>{customStyles}</style>
 
       {/* NAV */}
@@ -201,18 +229,15 @@ export default function Home() {
                 <line x1="200" y1="0" x2="200" y2="280" />
                 <line x1="300" y1="0" x2="300" y2="280" />
               </g>
-              {/* High severity pin */}
               <g transform="translate(120,110)">
                 <circle r="18" fill="none" stroke="#EF4444" strokeWidth="2" className="ripple" />
                 <circle r="18" fill="none" stroke="#EF4444" strokeWidth="2" className="ripple ripple-2" />
                 <circle r="6" fill="#EF4444" />
               </g>
-              {/* Medium severity pin */}
               <g transform="translate(240,170)" className="rise">
                 <circle r="16" fill="none" stroke="#F5A623" strokeWidth="2" className="ripple" />
                 <circle r="5" fill="#F5A623" />
               </g>
-              {/* Low severity pins */}
               <g transform="translate(300,60)">
                 <circle r="5" fill="#2DD4BF" />
               </g>
@@ -272,16 +297,20 @@ export default function Home() {
                 className="rounded-xl card-border bg-[var(--surface)] overflow-hidden hover:bg-[var(--surface-2)] transition-colors"
               >
                 <div className="aspect-[4/3] bg-[#0C2038] flex items-center justify-center text-[var(--fog-dim)] font-mono text-xs">
-                  report.image
+                  {report.image ? (
+                    <img src={report.image} alt={report.title} className="w-full h-full object-cover" />
+                  ) : (
+                    'report.image'
+                  )}
                 </div>
                 <div className="p-5">
                   <div className="flex items-center gap-2 mb-2">
-                    <span className={`w-2 h-2 rounded-full ${report.bgColor}`}></span>
+                    <span className={`w-2 h-2 rounded-full ${report.bgColor || 'bg-[var(--amber)]'}`}></span>
                     <span
                       className="font-mono text-xs uppercase tracking-wider"
-                      style={{ color: report.color }}
+                      style={{ color: report.color || 'var(--amber)' }}
                     >
-                      {report.severity}
+                      {report.severity || 'Reported'}
                     </span>
                   </div>
                   <h3 className="font-display font-bold text-[var(--fog)]">{report.title}</h3>
@@ -289,10 +318,10 @@ export default function Home() {
                     {report.description}
                   </p>
                   <div className="mt-4 flex items-center justify-between font-mono text-xs text-[var(--fog-dim)]">
-                    <span>{report.user}</span>
+                    <span>{report.user || '@anonymous'}</span>
                     <span>{report.location}</span>
                   </div>
-                  <div className="mt-1 font-mono text-xs text-[var(--fog-dim)]">{report.time}</div>
+                  <div className="mt-1 font-mono text-xs text-[var(--fog-dim)]">{report.time || 'Recently'}</div>
                 </div>
               </article>
             ))}
@@ -344,27 +373,16 @@ export default function Home() {
 
           <div>
             <label className="font-mono text-xs uppercase tracking-wider text-[var(--fog-dim)]">
-              Photo
+              Photo URL
             </label>
-            <div className="mt-2 rounded-lg border-2 border-dashed border-white/10 py-8 flex flex-col items-center justify-center text-center gap-2 hover:border-[var(--amber)]/40 transition-colors cursor-pointer">
-              <svg
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#8FA6BD"
-                strokeWidth="1.5"
-              >
-                <path d="M4 16l4.586-4.586a2 2 0 0 1 2.828 0L16 16" />
-                <path d="M14 14l1.586-1.586a2 2 0 0 1 2.828 0L20 14" />
-                <rect x="3" y="3" width="18" height="18" rx="2" />
-                <circle cx="8.5" cy="8.5" r="1.5" />
-              </svg>
-              <span className="text-sm text-[var(--fog-dim)]">
-                Drop an image, or click to browse
-              </span>
-              <span className="font-mono text-xs text-[var(--fog-dim)]">Optional</span>
-            </div>
+            <input
+              type="text"
+              name="image"
+              value={formData.image}
+              onChange={handleInputChange}
+              placeholder="https://example.com/image.jpg"
+              className="mt-2 w-full px-4 py-3 rounded-lg card-border text-[var(--fog)] font-mono text-sm focus:outline-none focus:ring-2 focus:ring-[var(--amber)]"
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
@@ -398,7 +416,7 @@ export default function Home() {
 
           <button
             type="submit"
-            className="w-full py-3.5 rounded-lg bg-[var(--amber)] text-[#2B1A02] font-semibold hover:brightness-110 transition"
+            className="w-full py-3.5 rounded-lg bg-[var(--amber)] text-[#2B1A02] font-semibold hover:brightness-110 transition cursor-pointer"
           >
             Post report
           </button>
