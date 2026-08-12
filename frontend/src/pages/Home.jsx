@@ -88,10 +88,10 @@ const INITIAL_REPORTS = [
 
 export default function Home() {
   const [reports, setReports] = useState(INITIAL_REPORTS);
+  const [selectedFile, setSelectedFile] = useState(null); // Fixed missing state
   const [formData, setFormData] = useState({
     title: '',
     description: '',
-    image: '',
     latitude: '',
     longitude: '',
   });
@@ -99,11 +99,10 @@ export default function Home() {
   // Fetch reports from API on component mount
   const fetchFloodReports = async () => {
     try {
-      const response = await axios.get(`${API_BASE_URL}/get-report`);
+      const response = await axios.get(`${API_BASE_URL}/get-report/`);
       if (Array.isArray(response.data) && response.data.length > 0) {
         setReports(response.data);
       }
-
     } catch (error) {
       console.error("Failed to fetch reports from backend:", error);
     }
@@ -118,34 +117,46 @@ export default function Home() {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
- const handleSubmit = async (e) => {
-  e.preventDefault();
+  const handleFileChange = (e) => {
+    if (e.target.files && e.target.files[0]) {
+      setSelectedFile(e.target.files[0]);
+    }
+  };
 
-  // Create multipart/form-data container
-  const formDataPayload = new FormData();
-  formDataPayload.append('title', formData.title);
-  formDataPayload.append('description', formData.description || '');
-  if (formData.latitude) formDataPayload.append('latitude', parseFloat(formData.latitude));
-  if (formData.longitude) formDataPayload.append('longitude', parseFloat(formData.longitude));
+  const handleSubmit = async (e) => {
+    e.preventDefault();
 
-  // Attach File Object (if selected via <input type="file" />)
-  if (selectedFile) {
-    formDataPayload.append('image', selectedFile); 
-  }
+    // Create multipart/form-data container
+    const formDataPayload = new FormData();
+    formDataPayload.append('title', formData.title);
+    formDataPayload.append('description', formData.description || '');
+    
+    if (formData.latitude) formDataPayload.append('latitude', parseFloat(formData.latitude));
+    if (formData.longitude) formDataPayload.append('longitude', parseFloat(formData.longitude));
 
-  try {
-    const response = await axios.post(`${API_BASE_URL}/add-report/`, formDataPayload, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    });
+    // Attach File Object if selected
+    if (selectedFile) {
+      formDataPayload.append('image', selectedFile); 
+    }
 
-    alert("Report posted successfully!");
-    setFormData({ title: '', description: '', image: '', latitude: '', longitude: '' });
-  } catch (error) {
-    console.error("Upload error:", error.response?.data || error.message);
-  }
-};
+    try {
+      const response = await axios.post(`${API_BASE_URL}/add-report/`, formDataPayload, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      });
+
+      alert("Report posted successfully!");
+      setFormData({ title: '', description: '', latitude: '', longitude: '' });
+      setSelectedFile(null);
+      
+      // Refresh feed
+      fetchFloodReports();
+    } catch (error) {
+      console.error("Upload error:", error.response?.data || error.message);
+      alert("Failed to submit report. See browser console for validation details.");
+    }
+  };
 
   return (
     <div className="min-h-screen antialiased bg-[#0A1A2F] text-[#EAF2F8]">
@@ -212,7 +223,7 @@ export default function Home() {
             </div>
           </div>
 
-          {/* Signature: Pulse Map SVG */}
+          {/* Pulse Map SVG */}
           <div className="rounded-2xl card-border bg-[var(--surface)] p-5 md:p-6 shadow-2xl shadow-black/40">
             <div className="flex items-center justify-between mb-4">
               <span className="font-mono text-xs uppercase tracking-wider text-[var(--fog-dim)]">
@@ -298,9 +309,13 @@ export default function Home() {
               >
                 <div className="aspect-[4/3] bg-[#0C2038] flex items-center justify-center text-[var(--fog-dim)] font-mono text-xs">
                   {report.image ? (
-                    <img src={report.image} alt={report.title} className="w-full h-full object-cover" />
+                    <img 
+                      src={report.image.startsWith('http') ? report.image : `${API_BASE_URL}${report.image}`} 
+                      alt={report.title} 
+                      className="w-full h-full object-cover" 
+                    />
                   ) : (
-                    'report.image'
+                    'No Image Uploaded'
                   )}
                 </div>
                 <div className="p-5">
@@ -319,7 +334,7 @@ export default function Home() {
                   </p>
                   <div className="mt-4 flex items-center justify-between font-mono text-xs text-[var(--fog-dim)]">
                     <span>{report.user || '@anonymous'}</span>
-                    <span>{report.location}</span>
+                    <span>{report.latitude && report.longitude ? `${report.latitude}°N, ${report.longitude}°E` : report.location}</span>
                   </div>
                   <div className="mt-1 font-mono text-xs text-[var(--fog-dim)]">{report.time || 'Recently'}</div>
                 </div>
@@ -373,15 +388,13 @@ export default function Home() {
 
           <div>
             <label className="font-mono text-xs uppercase tracking-wider text-[var(--fog-dim)]">
-              Photo URL
+              Upload Photo
             </label>
             <input
-              type="text"
-              name="image"
-              value={formData.image}
-              onChange={handleInputChange}
-              placeholder="https://example.com/image.jpg"
-              className="mt-2 w-full px-4 py-3 rounded-lg card-border text-[var(--fog)] font-mono text-sm focus:outline-none focus:ring-2 focus:ring-[var(--amber)]"
+              type="file"
+              accept="image/*"
+              onChange={handleFileChange}
+              className="mt-2 block w-full text-sm text-[var(--fog-dim)] file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-[var(--surface-2)] file:text-[var(--fog)] hover:file:bg-[var(--amber)] hover:file:text-[#2B1A02] transition cursor-pointer"
             />
           </div>
 

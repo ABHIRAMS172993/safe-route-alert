@@ -14,16 +14,11 @@ def get_reports(request):
 def add_report(request):
     serializer = FloodReportSerializer(data=request.data)
     if serializer.is_valid():
-        # If user is a ForeignKey to User model:
-        # serializer.save(user=request.user if request.user.is_authenticated else None)
-        
-        # Or if user is a CharField:
-        serializer.save(user="@anonymous")
-        
+        user_instance = request.user if request.user.is_authenticated else None
+        serializer.save(user=user_instance)
         return Response({
             "message": "Report created successfully",
             "report": serializer.data
         }, status=status.HTTP_201_CREATED)
     
-    print("Serializer Validation Errors:", serializer.errors)
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
